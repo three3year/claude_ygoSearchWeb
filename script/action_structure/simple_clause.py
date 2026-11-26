@@ -13,6 +13,8 @@
   (めくられて墓地へ送られた)是多個動作詞。從/到保留含助詞的原文字面(`text`:「墓地の」
   「自分のデッキの上から」「デッキの一番下に」「墓地に存在する」),反向檢查據此還原
   (の/から/に存在する、に/へ 是字面的選擇,結構上都是明寫的從/到)。
+  寫在物件前的從只屬於緊接它的物件:後面的物件自己寫了位置、又和從對不上時,從是它自己的位置
+  (`_owns_zone`;「フィールドのカード１枚と自分の墓地の儀式モンスター１体を」的後者從墓地)。
 - 取對象:舊式「Xを選択して(述語)」、新式「Xを対象として(述語)」把 X 的對象線標 `targeting`,
   字面留在原述語字面的開頭(「選択して破壊する」);述語空的(「Xを選択して発動できる」)是
   發動句的取對象宣告,代價段、沒有動作詞。之後效果段裡指回被點名物件的線(そのモンスター、
@@ -81,8 +83,9 @@ from synonyms import (ACTION_PAST, ATTACK_PREFIX_PATTERN, LEAVE_VERB, ONLY_MARKE
                       SUMMON_SUCCESS_AHEAD, TARGETING_PATTERN, TARGET_REF, XYZ_ATTACH_ACTION,
                       action_ancestors, attack_times, is_summon, merged_voice,
                       parse_material_predicates, parse_predicates, predicate_move_summon_cut)
-from zone_phrase import (FROM_PARTICLES, SIDE_TEXT, SIDE_WORDS, ZONE_PHRASE, ZONE_PHRASE_RE,
-                         literal_matches, parse_from, render_zone_text, without_rule_sides)
+from zone_phrase import (FIELD_ZONES, FROM_PARTICLES, SIDE_TEXT, SIDE_WORDS, ZONE_PHRASE,
+                         ZONE_PHRASE_RE, literal_matches, parse_from, render_zone_text,
+                         without_rule_sides)
 
 
 # 受方可以是物件的回指(「この効果で特殊召喚したモンスターに装備できる」),或裝備段的此卡
@@ -529,7 +532,7 @@ def fill_clause(ctx, clause_text):
     if zone_object:
         from_zones, from_text, from_placement = zone_object, phrases[0], ZONE_AS_OBJECT
     marks_targeting = bool(targeting) and not is_private_selection(targeting, from_zones)
-    for phrase in phrases:
+    for index, phrase in enumerate(phrases):
         # 「Aと、B」:「と」後的讀點記在後一條線(`lead`),不屬於 B 的物件短語。
         lead = OBJECT_PAUSE if (phrase or "").startswith(OBJECT_PAUSE) else None
         if lead:
@@ -578,7 +581,12 @@ def fill_clause(ctx, clause_text):
             line["elided"] = True
         elif marker.rstrip("、") == "は" and len(phrases) == 1:
             state.subject = obj_id
-        if from_zones is not None:
+        if from_zones is not None and _owns_zone(index, from_placement, ref, obj, from_zones):
+            # 寫在物件前的從只屬於緊接它的物件:「フィールドのカード１枚と自分の墓地の儀式モンスター
+            # １体を」的後一個物件自己寫了位置(墓地),從是它自己的位置、字面在物件裡(同「このカード以外の
+            # 自分の墓地の〜」),不共用前面的「フィールドの」。
+            line["from"] = position(obj["initial_position"], "繼承")
+        elif from_zones is not None:
             line["from"] = position(
                 from_zones, "明寫", text=from_text,
                 form=g("from_display") and parse_placement_form(
@@ -626,10 +634,42 @@ def fill_clause(ctx, clause_text):
     state.note_actions(seg)
 
 
+def _owns_zone(index, from_placement, ref, obj, from_zones):
+    """物件前寫了從、這一條卻不是第一個物件,而且是這一句新建、自己寫了位置的物件(初始位置在建物件時
+    已由名詞修飾的位置填好),位置又和前面的從對不上:從是它自己的位置,不共用前面的從。
+    對不上 = 區域不同,或這個物件自己寫了方(區域的方,沒有就看條件式的控制方;場上系沒寫方算任一方)
+    而與從的方不同。
+    對得上的(「手札のこのカードと手札のチューナー」「相手フィールドのXと相手フィールドにセットされたY」)
+    照舊共用:從的字面與預設的方(手牌、牌組的我方)都還是對的,物件裡的位置沒有預設的方。"""
+    own = obj["initial_position"]
+    if not (index > 0 and from_placement == "名詞前" and ref is None
+            and obj["source"]["kind"] == "新建" and own):
+        return False
+    if [z["zone"] for z in own] != [z["zone"] for z in from_zones]:
+        return True
+    condition = obj["condition"] or {}
+    atoms = (condition.get("args") or []) if condition.get("op") == "且" else [condition]
+    controllers = {atom.get("value") for atom in atoms if atom.get("op") == "控制方"}
+    controller = controllers.pop() if len(controllers) == 1 else None
+
+    def side(z, fallback=None):
+        # 場上系沒寫方是任一方(規則推得的方第二條),其餘沒寫方的照預設,這裡當作不知道。
+        return z["side"] or fallback or ("任一方" if z["zone"] in FIELD_ZONES else None)
+    return any(side(have, controller) not in (None, side(written))
+               for have, written in zip(own, from_zones))
+
+
+def _inherits_own_zone(line):
+    """`_owns_zone` 那種線:從是繼承(非推得)而來,字面在物件裡。"""
+    pos = line["from"] or {}
+    return pos.get("source") == "繼承" and not pos.get("inferred")
+
+
 def render_from(lines, predicate_from=None):
     """所有對象線共用一個明寫的「從」才有字面 → (字面, 寫在物件前還是述語前);
     繼承、推得的不寫。`predicate_from` 是述語本身寫明的出發地(「フィールドから離れた」的場上):
-    每條線的從都要是明寫、落在那個區域裡;沒有自己字面的從就是述語寫的那一個,不另寫。"""
+    每條線的從都要是明寫、落在那個區域裡;沒有自己字面的從就是述語寫的那一個,不另寫。
+    寫在物件前的從屬於第一條線;後面自己寫了位置的物件(從是繼承,`_owns_zone`)不共用它,不算進來。"""
     if predicate_from:
         for line in lines:
             pos = line["from"] or {}
@@ -641,6 +681,8 @@ def render_from(lines, predicate_from=None):
                if line["from"] and line["from"]["source"] == "明寫" and not _is_zone_object(line)]
     if not written:
         return "", "名詞前"
+    if (written[0].get("placement") or "名詞前") == "名詞前":
+        lines = lines[:1] + [line for line in lines[1:] if not _inherits_own_zone(line)]
     literals = [without_rule_sides(w) for w in written]
     if len(written) != len(lines) or any(w != literals[0] for w in literals):
         raise NoTemplate("對象線的從不一致")

@@ -14,6 +14,7 @@
   (`cause_phrase.resolve_own_effect`)。
 認不得(字面不在這些規則裡、順序不同、同一格已有值)就在段上標 `REASON_FRONT`,段的格不動;子句本體
 由呼叫端照常解析(`segment_extract.fill_clause`),物件不帶吞進來的字面,但這一段算解析不出。
+例外:認不得的前文以「、誰は/が」收尾時,讀點後的誰照樣填(本體的「自身の」、推得的到要跟著它)。
 模板:期間 `render_front_duration`、時機 `render_front_timing`、主語線 `subject_line`(由簡單子句的
 模板與 `reverse_check.render_segment` 放回原位);前提、誰、原因沿用各自的模板。
 """
@@ -50,6 +51,8 @@ _SUBJECT_RE = re.compile(
     "^(?P<phrase>(?:「[^「」]*」|または|[^、がは「」])+?)(?P<marker>が|は)(?P<pause>、)?"
     f"(?=$|(?:{CAUSE_ALT})$|{_INTERVAL}|(?:{FRONT_DURATION}))")
 _CAUSE_RE = re.compile(f"^(?:{CAUSE_ALT})$")
+# 認不得的前文以「、誰は」收尾(「この効果で特殊召喚したモンスターの数まで、相手は」):讀點後是誰的字面。
+_TAIL_AGENT_RE = re.compile(f"、(?P<word>{AGENT_PATTERN})(?P<marker>が|は|(?<=お互い)に)(?P<pause>、)?$")
 
 
 def _parse_front_duration(text):
@@ -105,6 +108,12 @@ def fill_front(ctx, front):
             or ("誰" in kinds and seg["agent"] is not None)
             or ("原因" in kinds and seg["cause"] is not None)
             or (duration is not None and seg["duration"] not in (None, duration))):
+        tail = _TAIL_AGENT_RE.search(front) if found is None and seg["agent"] is None else None
+        if tail:
+            # 讀點前那截認不得,讀點後的誰還是本體的主語:不填的話本體的「自身の」與特殊召喚推得的到
+            # 都會退回我方(「〜の数まで、相手は自身の墓地から〜特殊召喚できる」)。段照舊解析不出。
+            fill_agent(seg, state, tail.group("word"), tail.group("marker"), tail.group("pause"),
+                       ctx.kind)
         seg["unparsed"] = unparsed(REASON_FRONT)
         return False
     atoms = []

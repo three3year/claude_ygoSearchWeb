@@ -141,11 +141,48 @@ class AgentAfterUnreadFrontTest(unittest.TestCase):
         self.assertEqual(seg["unparsed"], {"reason": "物件前的字面認不得"})
 
     def test_front_without_agent_after_the_pause_fills_nothing(self):
-        structure = build(1, "テスト", "①：このカードの元々の持ち主は、自身のデッキから"
+        structure = build(1, "テスト", "①：そのモンスターの元々の持ち主は、自身のデッキから"
                                       "魔法カード１枚を手札に加える。")
         seg = segment_with(structure, "自身のデッキから")
         self.assertIsNone(seg["agent"])
         self.assertEqual(seg["unparsed"], {"reason": "物件前的字面認不得"})
+
+
+class DescribedPlayerAgentTest(unittest.TestCase):
+    """寫成描述的玩家:「このカードの元々の持ち主は」記我方(站主 2026-11-26 選 a)、
+    「手札があるプレイヤーは」記雙方各自;都是非預設字面 `{"side", "text"}`,自身照它推。"""
+
+    def test_original_owner_of_this_card_is_own_side(self):
+        structure = build(1, "テスト", "①：このカードの元々の持ち主は、自身のデッキから"
+                                      "魔法カード１枚を手札に加える。")
+        seg = segment_with(structure, "自身のデッキから")
+        self.assertEqual(seg["agent"], {"side": "我方", "text": "このカードの元々の持ち主は、"})
+        self.assertEqual(zones(seg["lines"][0]["from"]), [("牌組", "我方", "規則")])
+        self.assertIsNone(seg["unparsed"])
+
+    def test_original_owner_without_pause(self):
+        structure = build(1, "テスト", "①：このカードの元々の持ち主は自身のデッキから"
+                                      "魔法カード１枚を手札に加える。")
+        seg = segment_with(structure, "自身のデッキから")
+        self.assertEqual(seg["agent"], {"side": "我方", "text": "このカードの元々の持ち主は"})
+
+    def test_player_with_cards_in_hand_is_each_player(self):
+        structure = build(1, "テスト", "①：手札があるプレイヤーは自身の手札を１枚選んで捨てる。")
+        seg = segment_with(structure, "自身の手札")
+        self.assertEqual(seg["agent"], {"side": "雙方各自", "text": "手札があるプレイヤーは"})
+        # 誰是雙方各自時自身推成任一方(規則推得的方第四條,既有規則)。
+        self.assertEqual(zones(seg["lines"][0]["from"]), [("手牌", "任一方", "規則")])
+        self.assertIsNone(seg["unparsed"])
+
+    def test_player_with_cards_in_hand_after_a_pause(self):
+        structure = build(1, "テスト", "①：手札があるプレイヤーは、その手札を全て捨てる。")
+        seg = segment_with(structure, "その手札を全て捨てる")
+        self.assertEqual(seg["agent"], {"side": "雙方各自", "text": "手札があるプレイヤーは、"})
+
+    def test_described_players_pass_reverse_check(self):
+        for text in ("①：このカードの元々の持ち主は、自身のデッキから魔法カード１枚を手札に加える。",
+                     "①：手札があるプレイヤーは自身の手札を１枚選んで捨てる。"):
+            self.assertEqual(check_card(build(1, "テスト", text)), [], text)
 
 
 class ChangedEffectAgentTest(unittest.TestCase):

@@ -1,6 +1,7 @@
 """誰(段的 `agent`):抽取與句型模板成對放在一起。
 
-- 字面:玩家字面 `AGENT_PLAYER_WORDS` 與動作回指「ドローしたプレイヤー」;`AGENT_PATTERN` 給句型用。
+- 字面:玩家字面 `AGENT_PLAYER_WORDS`、寫成描述的玩家 `DESCRIBED_PLAYERS`(「このカードの元々の持ち主」
+  「手札があるプレイヤー」)與動作回指「ドローしたプレイヤー」;`AGENT_PATTERN` 給句型用。
 - 抽取:`parse_agent`(玩家字面寫成預設接法時是方的字串,其他接法記 `{"side", "text"}`,
   動作回指記 `{"ref", "segment"}`);寫進段的 `agent` 一律走 `fill_agent`(同一格寫了兩處就不猜)。
 - 模板:`render_agent`。預設接法 `agent_particle`(條件子句「が」、其餘「は」)兩邊共用。
@@ -20,12 +21,26 @@ from zone_phrase import SIDE_WORDS
 PLAYER_REF_HEAD = "プレイヤー"
 AGENT_PLAYER_WORDS = {"お互いのプレイヤー": "雙方各自", "相手プレイヤー": "對手",
                       "自分": "我方", "相手": "對手", "お互い": "雙方各自"}
-AGENT_PATTERN = ("|".join(AGENT_PLAYER_WORDS) + "|(?:"
-                 + "|".join(sorted(ACTION_PAST.values(), key=len, reverse=True))
+# 寫成描述的玩家(站主 2026-11-26 定):(正規式, 方)。都記非預設字面 `{"side", "text"}`。
+# 「このカードの元々の持ち主」記我方(送到對手場上時其實是對手,站主選照我方記);
+# 「手札があるプレイヤー」這類「〜があるプレイヤー」是符合條件的每一方,記雙方各自。
+DESCRIBED_PLAYERS = (("このカードの元々の持ち主", "我方"),
+                     (f"[一-龥ァ-ヶー]+がある{PLAYER_REF_HEAD}", "雙方各自"))
+_DESCRIBED_RES = tuple((re.compile(f"^(?:{pattern})$"), side)
+                       for pattern, side in DESCRIBED_PLAYERS)
+AGENT_PATTERN = ("|".join(AGENT_PLAYER_WORDS)
+                 + "|" + "|".join(pattern for pattern, _ in DESCRIBED_PLAYERS)
+                 + "|(?:" + "|".join(sorted(ACTION_PAST.values(), key=len, reverse=True))
                  + f"){PLAYER_REF_HEAD}")
 _PLAYER_SIDES = {"我方": "自分", "對手": "相手", "雙方各自": "お互い"}
-_AGENT_TEXT_RE = re.compile("^(?P<word>" + "|".join(AGENT_PLAYER_WORDS)
-                            + ")(?P<marker>が|は|(?<=お互い)に)、?$")
+_AGENT_TEXT_RE = re.compile(f"^(?P<word>{AGENT_PATTERN})(?P<marker>が|は|(?<=お互い)に)、?$")
+
+
+def _player_word_side(word):
+    """玩家字面或描述的玩家 → 方;都不是(動作回指)回 None。"""
+    if word in AGENT_PLAYER_WORDS:
+        return AGENT_PLAYER_WORDS[word]
+    return next((side for regex, side in _DESCRIBED_RES if regex.match(word)), None)
 
 
 def agent_particle(kind):
@@ -52,8 +67,11 @@ def agent_side(agent):
 def parse_agent(state, word, marker, pause, kind):
     """誰的字面 → (agent 格, 原因)。玩家字面寫成預設接法(條件段「相手が」、其餘「自分は」)時
     是方的字串;其他接法(「お互いに」「自分は、」)記 `{"side", "text"}`(同受方的玩家字面);
-    「ドローしたプレイヤー」記 `{"ref", "segment"}`,接法要是預設的。"""
+    寫成描述的玩家一律記 `{"side", "text"}`;「ドローしたプレイヤー」記 `{"ref", "segment"}`,
+    接法要是預設的。"""
     text = word + marker + (pause or "")
+    if word not in AGENT_PLAYER_WORDS and _player_word_side(word):
+        return {"side": _player_word_side(word), "text": text}, None
     if word not in AGENT_PLAYER_WORDS:
         past = word[:-len(PLAYER_REF_HEAD)]
         action = next(a for a, p in ACTION_PAST.items() if p == past)
@@ -96,7 +114,7 @@ def render_agent(agent, seg, card):
         return ref + particle
     if isinstance(agent, dict):
         m = _AGENT_TEXT_RE.match(agent.get("text") or "")
-        if not m or AGENT_PLAYER_WORDS[m.group("word")] != agent.get("side"):
+        if not m or _player_word_side(m.group("word")) != agent.get("side"):
             raise NoTemplate(f"誰無模板:{agent}")
         return agent["text"]
     if agent not in _PLAYER_SIDES:

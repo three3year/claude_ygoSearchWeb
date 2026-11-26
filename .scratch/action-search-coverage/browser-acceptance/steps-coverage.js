@@ -26,11 +26,11 @@ async function fresh(site) {
 async function sides(S, run) {
   const { rec } = S;
 
-  await run('從、到的方 1', '「特殊召喚」從「墓地」方「對手」', '83 張(無法確認 2,989);死者蘇生在、過早的埋葬不在、霞之谷的幼怪鳥不在', async site => {
+  await run('從、到的方 1', '「特殊召喚」從「墓地」方「對手」', '84 張(無法確認 2,989);死者蘇生在、過早的埋葬不在、霞之谷的幼怪鳥不在', async site => {
     await fresh(site);
     await site.words(['特殊召喚']);
     await site.zone('from', '墓地', '對手');
-    countCheck(rec, '特殊召喚 從對手的墓地', await site.search(), 83, 2989);
+    countCheck(rec, '特殊召喚 從對手的墓地', await site.search(), 84, 2989);
     const ids = await site.idSet();
     has(rec, ids, 83764718, '死者蘇生', true);
     has(rec, ids, 70828912, '過早的埋葬', false);
@@ -50,11 +50,11 @@ async function sides(S, run) {
     countCheck(rec, '特殊召喚 從墓地', await site.search(), 1647, 2638);
   });
 
-  await run('從、到的方 3', '「破壞」從「場上」方「對手」;改「我方」', '1,264 張(1,298),黑洞、落雷在;我方 922 張,黑洞在、落雷不在', async site => {
+  await run('從、到的方 3', '「破壞」從「場上」方「對手」;改「我方」', '1,271 張(1,298),黑洞、落雷在;我方 922 張,黑洞在、落雷不在', async site => {
     await fresh(site);
     await site.words(['破壞']);
     await site.zone('from', '場上', '對手');
-    countCheck(rec, '破壞 從對手的場上', await site.search(), 1264, 1298);
+    countCheck(rec, '破壞 從對手的場上', await site.search(), 1271, 1298);
     let ids = await site.idSet();
     has(rec, ids, 53129443, '黑洞', true);
     has(rec, ids, 12580477, '落雷', true);
@@ -313,7 +313,7 @@ async function ui(S, run) {
     await site.search();
     states.push(await snap());
     rec.note('走過的狀態:' + states.map(show).join(' → '));
-    rec.eq('第 1 個狀態張數', '83/2,989', `${fmt(states[0].n)}/${fmt(states[0].unsure)}`);
+    rec.eq('第 1 個狀態張數', '84/2,989', `${fmt(states[0].n)}/${fmt(states[0].unsure)}`);
     rec.eq('第 3 個狀態張數', '1,260/1,323', `${fmt(states[2].n)}/${fmt(states[2].unsure)}`);
     for (let i = states.length - 2; i >= 0; i--) {
       await site.page.goBack();

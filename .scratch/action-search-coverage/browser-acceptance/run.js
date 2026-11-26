@@ -265,7 +265,7 @@ function write(rec, { consoleLog, layouts, version, port, started, bases }) {
   L.push(`- 網站:main 工作樹的 \`web/\`(HEAD ${head};工作樹改動:${dirty ? dirty.replace(/\n/g, '、') : '無'})`);
   L.push(`- 雙擊開啟:\`${bases.file}\`;經伺服器:\`${bases.server}\`(\`python -m http.server ${port} --directory web --bind 127.0.0.1\`,跑完已關)`);
   L.push('- 張數讀畫面上的「共 N 張」與「另有 N 張無法確認」;卡在不在用畫面翻頁(每頁 500 筆)收集每張卡的卡片密碼(`data-cid`)比對。');
-  L.push('- 第 1 份清單「動作、從、到」3 的對手改為 83 張、「被動作的卡」8 改為 1,260 張(第 2 份清單開頭的說明)。');
+  L.push('- 第 1 份清單「動作、從、到」3 的對手改為 84 張、「被動作的卡」8 改為 1,260 張(第 2 份清單開頭的說明)。');
   L.push('');
 
   const steps = rec.steps;

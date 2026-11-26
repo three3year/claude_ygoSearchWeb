@@ -1,6 +1,6 @@
 'use strict';
 /* 第 1 份清單:.scratch/action-search-web/manual-acceptance.md
-   「動作、從、到」3 的對手改 83 張、「被動作的卡」8 的中文黑魔導改 1,260 張(第 2 份清單開頭的說明)。 */
+   「動作、從、到」3 的對手改 84 張、「被動作的卡」8 的中文黑魔導改 1,260 張(第 2 份清單開頭的說明)。 */
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -257,7 +257,7 @@ async function fromTo(S, run) {
     countCheck(rec, '破壞+除外,怪獸、龍族', await site.search(), 5, 0);
   });
 
-  await run('動作、從、到 3', '清除,「特殊召喚」從「墓地」搜尋;方再選「對手」;看幾張卡文', '1,647 張;對手 83 張(第 2 份清單更新,原 37);卡文是從對手墓地特殊召喚', async site => {
+  await run('動作、從、到 3', '清除,「特殊召喚」從「墓地」搜尋;方再選「對手」;看幾張卡文', '1,647 張;對手 84 張(第 2 份清單更新,原 37);卡文是從對手墓地特殊召喚', async site => {
     await site.open();
     await site.clearAll();
     await site.openAction();
@@ -265,7 +265,7 @@ async function fromTo(S, run) {
     await site.zone('from', '墓地', '');
     countCheck(rec, '特殊召喚 從墓地', await site.search(), 1647, 2638);
     await site.zone('from', '墓地', '對手');
-    countCheck(rec, '特殊召喚 從對手的墓地', await site.search(), 83, 2989);
+    countCheck(rec, '特殊召喚 從對手的墓地', await site.search(), 84, 2989);
     const hits = await site.page.$$eval('#results article.card', as => as.slice(0, 5).map(a => ({
       name: a.querySelector('.card-name').textContent,
       hit: [...a.querySelectorAll('.card-text:not(.og-text) .eff.hit')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).join(' / '),

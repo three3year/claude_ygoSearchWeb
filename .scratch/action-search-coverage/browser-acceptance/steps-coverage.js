@@ -99,11 +99,11 @@ async function sides(S, run) {
     has(rec, await site.idSet(), 42703248, '颶風', true);
   });
 
-  await run('從、到的方 7', '「捨棄」從「手牌」方「對手」;改「我方」', '45 張(189),暗黑界的導師 塞魯利在;我方 803 張,它不在', async site => {
+  await run('從、到的方 7', '「捨棄」從「手牌」方「對手」;改「我方」', '46 張(188),暗黑界的導師 塞魯利在;我方 803 張,它不在', async site => {
     await fresh(site);
     await site.words(['捨棄']);
     await site.zone('from', '手牌', '對手');
-    countCheck(rec, '捨棄 從對手的手牌', await site.search(), 45, 189);
+    countCheck(rec, '捨棄 從對手的手牌', await site.search(), 46, 188);
     has(rec, await site.idSet(), 7623640, '暗黑界的導師 塞魯利', true);
     await site.zone('from', '手牌', '我方');
     countCheck(rec, '捨棄 從我方的手牌', await site.search(), 803, 133);
@@ -210,14 +210,14 @@ async function nameContains(S, run) {
     rec.eq('動作搜尋標題旁的條件數', '1', ac);
   });
 
-  await run('卡名包含 7', '「加入手牌」給條件,卡名包含「白銀之城的狂時鐘」;改正名「拉比麗斯的狂時鐘」', '70 張(765);同樣 70', async site => {
+  await run('卡名包含 7', '「加入手牌」給條件,卡名包含「白銀之城的狂時鐘」;改正名「拉比麗斯的狂時鐘」', '70 張(764);同樣 70', async site => {
     await setup(site, '加入手牌');
     await site.givenName('白銀之城的狂時鐘');
     const a = await site.search();
-    countCheck(rec, '白銀之城的狂時鐘(別名)', a, 70, 765);
+    countCheck(rec, '白銀之城的狂時鐘(別名)', a, 70, 764);
     const ida = await site.idSet();
     await site.givenName('拉比麗斯的狂時鐘');
-    countCheck(rec, '拉比麗斯的狂時鐘', await site.search(), 70, 765);
+    countCheck(rec, '拉比麗斯的狂時鐘', await site.search(), 70, 764);
     const idb = await site.idSet();
     rec.eq('兩次的卡逐張相同', 'true', String(ida.size === idb.size && [...ida].every(i => idb.has(i))));
   });

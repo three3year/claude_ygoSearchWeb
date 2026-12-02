@@ -1,7 +1,7 @@
 """誰(段的 `agent`):抽取與句型模板成對放在一起。
 
-- 字面:玩家字面 `AGENT_PLAYER_WORDS`、寫成描述的玩家 `DESCRIBED_PLAYERS`(「このカードの元々の持ち主」
-  「手札があるプレイヤー」)與動作回指「ドローしたプレイヤー」;`AGENT_PATTERN` 給句型用。
+- 字面:玩家字面 `AGENT_PLAYER_WORDS`、寫成描述的玩家 `DESCRIBED_PLAYERS`(「手札があるプレイヤー」)
+  與動作回指「ドローしたプレイヤー」;`AGENT_PATTERN` 給句型用。
 - 抽取:`parse_agent`(玩家字面寫成預設接法時是方的字串,其他接法記 `{"side", "text"}`,
   動作回指記 `{"ref", "segment"}`);寫進段的 `agent` 一律走 `fill_agent`(同一格寫了兩處就不猜)。
 - 模板:`render_agent`。預設接法 `agent_particle`(條件子句「が」、其餘「は」)兩邊共用。
@@ -22,10 +22,10 @@ PLAYER_REF_HEAD = "プレイヤー"
 AGENT_PLAYER_WORDS = {"お互いのプレイヤー": "雙方各自", "相手プレイヤー": "對手",
                       "自分": "我方", "相手": "對手", "お互い": "雙方各自"}
 # 寫成描述的玩家(站主 2026-11-26 定):(正規式, 方)。都記非預設字面 `{"side", "text"}`。
-# 「このカードの元々の持ち主」記我方(送到對手場上時其實是對手,站主選照我方記);
 # 「手札があるプレイヤー」這類「〜があるプレイヤー」是符合條件的每一方,記雙方各自。
-DESCRIBED_PLAYERS = (("このカードの元々の持ち主", "我方"),
-                     (f"[一-龥ァ-ヶー]+がある{PLAYER_REF_HEAD}", "雙方各自"))
+# 「このカードの元々の持ち主」不收(站主 2026-12-02 選不抽):寫它的卡都在控制權移走後發動,
+# 發動的人多半是對手,方判不了。
+DESCRIBED_PLAYERS = ((f"[一-龥ァ-ヶー]+がある{PLAYER_REF_HEAD}", "雙方各自"),)
 _DESCRIBED_RES = tuple((re.compile(f"^(?:{pattern})$"), side)
                        for pattern, side in DESCRIBED_PLAYERS)
 AGENT_PATTERN = ("|".join(AGENT_PLAYER_WORDS)

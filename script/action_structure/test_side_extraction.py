@@ -149,22 +149,23 @@ class AgentAfterUnreadFrontTest(unittest.TestCase):
 
 
 class DescribedPlayerAgentTest(unittest.TestCase):
-    """寫成描述的玩家:「このカードの元々の持ち主は」記我方(站主 2026-11-26 選 a)、
-    「手札があるプレイヤーは」記雙方各自;都是非預設字面 `{"side", "text"}`,自身照它推。"""
+    """寫成描述的玩家:「手札があるプレイヤーは」記雙方各自(非預設字面 `{"side", "text"}`,自身照它推)。
+    「このカードの元々の持ち主は」不抽成誰(站主 2026-12-02 改選 c):控制權移走後發動的人多半是對手,
+    記我方會反;段照舊解析不出,留在無法確認。"""
 
-    def test_original_owner_of_this_card_is_own_side(self):
+    def test_original_owner_of_this_card_is_not_an_agent(self):
         structure = build(1, "テスト", "①：このカードの元々の持ち主は、自身のデッキから"
                                       "魔法カード１枚を手札に加える。")
         seg = segment_with(structure, "自身のデッキから")
-        self.assertEqual(seg["agent"], {"side": "我方", "text": "このカードの元々の持ち主は、"})
-        self.assertEqual(zones(seg["lines"][0]["from"]), [("牌組", "我方", "規則")])
-        self.assertIsNone(seg["unparsed"])
+        self.assertIsNone(seg["agent"])
+        self.assertEqual(seg["unparsed"], {"reason": "物件前的字面認不得"})
 
-    def test_original_owner_without_pause(self):
+    def test_original_owner_without_pause_is_not_an_agent(self):
         structure = build(1, "テスト", "①：このカードの元々の持ち主は自身のデッキから"
                                       "魔法カード１枚を手札に加える。")
         seg = segment_with(structure, "自身のデッキから")
-        self.assertEqual(seg["agent"], {"side": "我方", "text": "このカードの元々の持ち主は"})
+        self.assertIsNone(seg["agent"])
+        self.assertIsNotNone(seg["unparsed"])
 
     def test_player_with_cards_in_hand_is_each_player(self):
         structure = build(1, "テスト", "①：手札があるプレイヤーは自身の手札を１枚選んで捨てる。")
@@ -180,8 +181,7 @@ class DescribedPlayerAgentTest(unittest.TestCase):
         self.assertEqual(seg["agent"], {"side": "雙方各自", "text": "手札があるプレイヤーは、"})
 
     def test_described_players_pass_reverse_check(self):
-        for text in ("①：このカードの元々の持ち主は、自身のデッキから魔法カード１枚を手札に加える。",
-                     "①：手札があるプレイヤーは自身の手札を１枚選んで捨てる。"):
+        for text in ("①：手札があるプレイヤーは自身の手札を１枚選んで捨てる。",):
             self.assertEqual(check_card(build(1, "テスト", text)), [], text)
 
 

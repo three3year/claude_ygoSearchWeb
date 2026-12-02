@@ -210,14 +210,14 @@ async function nameContains(S, run) {
     rec.eq('動作搜尋標題旁的條件數', '1', ac);
   });
 
-  await run('卡名包含 7', '「加入手牌」給條件,卡名包含「白銀之城的狂時鐘」;改正名「拉比麗斯的狂時鐘」', '70 張(764);同樣 70', async site => {
+  await run('卡名包含 7', '「加入手牌」給條件,卡名包含「白銀之城的狂時鐘」;改正名「拉比麗斯的狂時鐘」', '70 張(765);同樣 70', async site => {
     await setup(site, '加入手牌');
     await site.givenName('白銀之城的狂時鐘');
     const a = await site.search();
-    countCheck(rec, '白銀之城的狂時鐘(別名)', a, 70, 764);
+    countCheck(rec, '白銀之城的狂時鐘(別名)', a, 70, 765);
     const ida = await site.idSet();
     await site.givenName('拉比麗斯的狂時鐘');
-    countCheck(rec, '拉比麗斯的狂時鐘', await site.search(), 70, 764);
+    countCheck(rec, '拉比麗斯的狂時鐘', await site.search(), 70, 765);
     const idb = await site.idSet();
     rec.eq('兩次的卡逐張相同', 'true', String(ida.size === idb.size && [...ida].every(i => idb.has(i))));
   });

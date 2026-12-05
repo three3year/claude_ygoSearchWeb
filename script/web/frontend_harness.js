@@ -47,14 +47,8 @@ function scriptSrcs() {
 /* 驅動函式與前端程式同作用域,把接縫的回傳值壓成 JSON——Set 與物件跨 realm
    帶出去要看 prototype 臉色,字串不必。 */
 const DRIVER = `
-;var __actionIndex = null;
-;function __index() {
-  if (!__actionIndex && window.ACTION_DATA) __actionIndex = Action.prepare(window.ACTION_DATA, window.CARD_DATA);
-  return __actionIndex;
-}
 ;function __runQuery(json) {
-  var a = JSON.parse(json);
-  var result = Engine.runQuery(window.CARD_DATA, a.q, a.act, a.act ? __index() : null);
+  var result = Engine.runQuery(window.CARD_DATA, JSON.parse(json));
   return JSON.stringify({
     cards: result.cards.map(function (e) {
       return {
@@ -63,49 +57,42 @@ const DRIVER = `
       };
     }),
     marks: result.marks,
-    unsure: result.unsure,
   });
 }
-;function __rowQuery(json) { return JSON.stringify(Action.rowQuery(JSON.parse(json), __index())); }
 ;function __axes() { return JSON.stringify(Query.axes()); }
 ;function __nextState(json) {
   var a = JSON.parse(json);
   return Query.nextState(a.st, a.states);
 }
 ;function __optAvail(json) { return JSON.stringify(Query.optionalAvailable(JSON.parse(json))); }
-;function __critCount(json) { var a = JSON.parse(json); return Query.count(a.q, a.act); }
-;function __actionOptions() { return JSON.stringify(Action.options(__index())); }
-;function __cardSuggest(text) { return JSON.stringify(Action.suggest(window.CARD_DATA, text)); }
-;function __conditionOptions() { return JSON.stringify(Action.conditionOptions()); }
-;function __archetypeSuggest(text) { return JSON.stringify(Action.archetypeSuggest(__index(), text)); }
-;function __zoneOptions() { return JSON.stringify(Action.zoneOptions(__index())); }
-;function __causeOptions() { return JSON.stringify(Action.causeOptions(__index())); }
-;function __toggleKind(json) { var a = JSON.parse(json); return JSON.stringify(Action.toggleKind(a.kinds, a.kind)); }
+;function __critCount(json) { return Query.count(JSON.parse(json)); }
 ;function __axisCounts(json) { return JSON.stringify(Query.axisCounts(JSON.parse(json))); }
 ;function __treeCounts(json) { return JSON.stringify(Query.treeCounts(JSON.parse(json))); }
 ;function __expandedAxes(json) { return JSON.stringify(Query.expandedAxes(JSON.parse(json))); }
 ;function __sortedIds(json) {
   var a = JSON.parse(json);
-  var result = Engine.runQuery(window.CARD_DATA, a.query || {}, a.act, a.act ? __index() : null);
+  var result = Engine.runQuery(window.CARD_DATA, a.query || {});
   return JSON.stringify(Sort.sort(result.cards, a.key, a.dir)
     .map(function (e) { return e.card.id; }));
 }
 ;function __sortKeys() { return JSON.stringify(Sort.KEYS); }
 ;function __saved(json) {
   var a = JSON.parse(json);
-  return JSON.stringify(Saved.snapshot(a.q, a.sort, a.act));
+  return JSON.stringify(Saved.snapshot(a.q, a.sort));
 }
 ;function __restore(json) { return JSON.stringify(Saved.restore(JSON.parse(json))); }
 ;function __fmtTime(v) { return Util.fmtTime(v); }
-;function __unsureText(n) { return View.unsureText(n); }
 ;function __cardHtml(json) { return View.cardHtml(JSON.parse(json), null); }
 `;
 
-/* `document` 給了就用它(page_driver.js 的假 DOM:元素照 id 留著、事件記下來),沒給用上面的 stub。 */
-function load({ cards = [], vocab = {}, meta = {}, action = null, document = null } = {}) {
+/**
+ * 載入前端程式碼,回傳沙箱。
+ * fixture:{ cards, vocab, meta } —— 合成的 window.CARD_DATA / VOCAB / META。
+ */
+function load({ cards = [], vocab = {}, meta = {} } = {}) {
   const sandbox = {
-    console, setTimeout, clearTimeout, atob,
-    document: document || {
+    console, setTimeout, clearTimeout,
+    document: {
       getElementById: () => stubEl(),
       querySelector: () => null,
       querySelectorAll: () => [],
@@ -122,8 +109,6 @@ function load({ cards = [], vocab = {}, meta = {}, action = null, document = nul
   sandbox.VOCAB = vocab;
   sandbox.META = meta;
   vm.createContext(sandbox);
-  if (typeof action === 'string') vm.runInContext(action, sandbox, { filename: 'action-data.js' });
-  else if (action) sandbox.ACTION_DATA = action;
   for (const src of scriptSrcs()) {
     if (src === DATA) continue;
     const code = fs.readFileSync(path.join(WEB, src), 'utf8');
@@ -133,50 +118,19 @@ function load({ cards = [], vocab = {}, meta = {}, action = null, document = nul
   return sandbox;
 }
 
-function runQuery(sandbox, query, act) {
-  return JSON.parse(sandbox.__runQuery(JSON.stringify({ q: query, act: act || null })));
-}
-
-function search(sandbox, query, act) {
-  return runQuery(sandbox, query, act).cards;
+/** 接縫 3:查詢條件 → [{ id, rows }],rows 是該卡命中的效果句索引(沒有句層條件時為 null) */
+function search(sandbox, query) {
+  return JSON.parse(sandbox.__runQuery(JSON.stringify(query))).cards;
 }
 
 /** 只要命中的卡片密碼清單(順序即引擎回傳序) */
-function ids(sandbox, query, act) {
-  return search(sandbox, query, act).map(e => e.id);
-}
-
-function unsure(sandbox, query, act) {
-  return runQuery(sandbox, query, act).unsure;
+function ids(sandbox, query) {
+  return search(sandbox, query).map(e => e.id);
 }
 
 /** 生效中的句層條件(呈現層照它寫命中行的 badge) */
-function marks(sandbox, query, act) {
-  return runQuery(sandbox, query, act).marks;
-}
-
-function rowQuery(sandbox, act) {
-  return JSON.parse(sandbox.__rowQuery(JSON.stringify(act || null)));
-}
-
-function actionOptions(sandbox) {
-  return JSON.parse(sandbox.__actionOptions());
-}
-
-function zoneOptions(sandbox) {
-  return JSON.parse(sandbox.__zoneOptions());
-}
-
-function causeOptions(sandbox) {
-  return JSON.parse(sandbox.__causeOptions());
-}
-
-function toggleKind(sandbox, kinds, kind) {
-  return JSON.parse(sandbox.__toggleKind(JSON.stringify({ kinds, kind })));
-}
-
-function cardSuggest(sandbox, text) {
-  return JSON.parse(sandbox.__cardSuggest(text));
+function marks(sandbox, query) {
+  return JSON.parse(sandbox.__runQuery(JSON.stringify(query))).marks;
 }
 
 /**
@@ -210,8 +164,8 @@ function nextState(sandbox, st, states) {
  * 生效中的條件數(票09:窄螢幕的側欄摺起來之後,摺疊鈕上寫的就是它)。
  * 與 `optionalAvailable()` 同一個理由:規則是純的,DOM 那一層只是把數字寫上去。
  */
-function critCount(sandbox, q, act) {
-  return sandbox.__critCount(JSON.stringify({ q: q || {}, act: act || null }));
+function critCount(sandbox, q) {
+  return sandbox.__critCount(JSON.stringify(q || {}));
 }
 
 /**
@@ -230,13 +184,23 @@ function treeCounts(sandbox, q) {
   return JSON.parse(sandbox.__treeCounts(JSON.stringify(q || {})));
 }
 
+/**
+ * 還原展開判定(票14):`查詢條件 → 該展開的區塊鍵清單`。還原查詢時 DOM 照這份
+ * 清單開軸——有已選條件的軸連同**祖先鏈**,以及連動出現的必發/選發軸。
+ */
 function expandedAxes(sandbox, q) {
   return JSON.parse(sandbox.__expandedAxes(JSON.stringify(q || {})));
 }
 
-function sortedIds(sandbox, query, key, dir, act) {
+/**
+ * 命中的卡片密碼清單,**照 key/dir 排序後**的順序(key 省略即預設的領域序)。
+ *
+ * 走的是搜尋 → 排序這條真實的路徑:排序吃的是接縫 3 的回傳形狀,而不是另外
+ * 拼一份卡片陣列——「排序切換不重跑搜尋」在這裡看得到,重排的輸入就是同一份結果。
+ */
+function sortedIds(sandbox, query, key, dir) {
   return JSON.parse(sandbox.__sortedIds(
-    JSON.stringify({ query: query || {}, key: key || '', dir: dir || '', act: act || null })));
+    JSON.stringify({ query: query || {}, key: key || '', dir: dir || '' })));
 }
 
 /** 排序選單的鍵清單(選單的選項由它生成,比較函式也由它決定取哪個欄位) */
@@ -244,11 +208,18 @@ function sortKeys(sandbox) {
   return JSON.parse(sandbox.__sortKeys());
 }
 
-function savedState(sandbox, q, sort, act) {
-  return JSON.parse(sandbox.__saved(JSON.stringify({ q: q || {}, sort: sort || {},
-                                                     act: act || null })));
+/**
+ * 存進瀏覽紀錄的查詢狀態:`(條件, 排序) → 那一筆存的物件`。
+ * 寫入時機與 `popstate` 測不到(沙箱裡沒有瀏覽紀錄),走人工驗收。
+ */
+function savedState(sandbox, q, sort) {
+  return JSON.parse(sandbox.__saved(JSON.stringify({ q: q || {}, sort: sort || {} })));
 }
 
+/**
+ * 從瀏覽紀錄的一筆還原成 `{ q, sort }`(q 就是接縫 3 吃的查詢條件形狀)。
+ * raw 可能是舊版網站寫的、甚至不是物件:認不得的欄位或值忽略,其餘照常還原。
+ */
 function restoreSaved(sandbox, raw) {
   return JSON.parse(sandbox.__restore(JSON.stringify(raw === undefined ? null : raw)));
 }
@@ -262,24 +233,6 @@ function cardHtml(sandbox, entry) {
   return sandbox.__cardHtml(JSON.stringify(entry));
 }
 
-function unsureText(sandbox, n) {
-  return sandbox.__unsureText(n);
-}
-
-module.exports = { load, search, ids, unsure, unsureText, marks, rowQuery, actionOptions, cardSuggest, axes, optionalAvailable, nextState,
+module.exports = { load, search, ids, marks, axes, optionalAvailable, nextState,
                    critCount, axisCounts, treeCounts, expandedAxes,
                    sortedIds, sortKeys, savedState, restoreSaved, cardHtml };
-module.exports.zoneOptions = zoneOptions;
-module.exports.toggleKind = toggleKind;
-module.exports.causeOptions = causeOptions;
-
-function conditionOptions(sandbox) {
-  return JSON.parse(sandbox.__conditionOptions());
-}
-
-function archetypeSuggest(sandbox, text) {
-  return JSON.parse(sandbox.__archetypeSuggest(text));
-}
-
-module.exports.conditionOptions = conditionOptions;
-module.exports.archetypeSuggest = archetypeSuggest;

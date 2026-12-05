@@ -3,36 +3,21 @@
 (() => {
 const { DB, META, $, fmtTime } = Util;
 
+/* 目前這一筆瀏覽紀錄存的查詢狀態(正規形的 JSON)。搜尋與它相同時不新增一筆,
+   上一頁才不會停在同一個查詢上。 */
 let applied = '';
 
 let appliedQuery = null;
 
-let appliedAct = null;
-
-let runs = 0;
-
 function run() {
   appliedQuery = Query.read();
-  appliedAct = ActionPanel.read();
-  Query.summarize(appliedQuery, appliedAct);
-  const seq = ++runs;
-  if (appliedAct && !ActionPanel.index() && !ActionPanel.failed()) {
-    View.renderLoading();
-    ActionPanel.load().then(() => { if (seq === runs) show(); });
-    return;
-  }
-  show();
+  Query.summarize(appliedQuery);
+  View.render(Engine.runQuery(DB, appliedQuery));
 }
 
-function show() {
-  const index = ActionPanel.index();
-  const act = index && Action.knownOf(index, appliedAct);
-  Query.summarize(appliedQuery, act);
-  View.render(Engine.runQuery(DB, appliedQuery, act, index));
-}
-
+/* 網址不帶任何參數:不給第三個引數,網址維持原樣。雙擊開啟(file://)也能用。 */
 function push() {
-  const state = Saved.snapshot(appliedQuery, View.sort(), appliedAct);
+  const state = Saved.snapshot(appliedQuery, View.sort());
   const json = JSON.stringify(state);
   if (json === applied) return;
   applied = json;
@@ -51,17 +36,16 @@ function restore(raw) {
   const state = Saved.restore(raw);
   applied = JSON.stringify(state);
   Query.write(state.q);
-  ActionPanel.write(state.act);
   View.setSort(state.sort.key, state.sort.dir);
   View.setPage(1);
-  if (Query.count(state.q, state.act)) { run(); return; }
-  runs++;
+  if (Query.count(state.q)) { run(); return; }
   appliedQuery = state.q;
-  appliedAct = null;
   Query.summarize(appliedQuery);
   View.render(null);
 }
 
+/* 舊版網站把條件寫在網址上(`#attr=dark…`),那種網址不解讀:顯示首頁、把參數
+   清掉。只換網址、保留這一筆存的狀態——重新整理時狀態還在。 */
 function clearUrl() {
   if (!location.search && !location.hash) return;
   history.replaceState(history.state, '', location.href.split(/[?#]/)[0]);
@@ -92,13 +76,12 @@ function init() {
   }
   renderSources();
   Query.init();
-  ActionPanel.init();
   View.initAltArt();
   View.initEffKind();
   View.initOgToggle();
   View.initSort(push);
   $('btnSearch').addEventListener('click', search);
-  $('btnClear').addEventListener('click', () => { Query.clear(); ActionPanel.clear(); });
+  $('btnClear').addEventListener('click', () => Query.clear());
   $('perPage').addEventListener('change', e => {
     View.setPerPage(+e.target.value);
     View.render();

@@ -12,9 +12,6 @@ const state = { page: 1, perPage: 100,
 
 let lastResult = null;
 
-/* 等動作索引載完的那段時間:改排序、換頁、改每頁張數都只重畫結果區,不能把「載入中」蓋成閒置畫面。 */
-let loading = false;
-
 let paintSort = () => {};
 
 function setSort(key, dir) {
@@ -29,7 +26,6 @@ const MARK_ZH = {
   text: () => '',
   kind: (c, i) => KIND_ZH[(c.k || [])[i]],
   opt: (c, i) => OPT_ZH[(c.o || [])[i]],
-  action: () => '',
 };
 
 function highlight(marks) {
@@ -43,26 +39,10 @@ function badgeText(marks, c, i) {
     .filter(Boolean).join('・');
 }
 
-function unsureText(n) {
-  return n ? `另有 ${n} 張無法確認` : '';
-}
-
-function renderUnsure(n) {
-  const line = $('unsureInfo');
-  line.textContent = unsureText(n);
-  line.hidden = !n;
-}
-
-function render(result) {
-  if (result !== undefined) {
-    lastResult = result;
-    loading = false;
-  }
-  if (loading) return paintLoading();
-  if (!lastResult) return renderIdle();
-  const { cards, marks, unsure } = lastResult;
-  renderUnsure((unsure || []).length);
-  const entries = Sort.sort(cards, state.sortKey, state.sortDir);
+function render(result = lastResult) {
+  lastResult = result;
+  if (!result) return renderIdle();
+  const entries = Sort.sort(result.cards, state.sortKey, state.sortDir);
   const per = state.perPage;
   const total = entries.length;
   const pages = Math.max(1, Math.ceil(total / per));
@@ -72,7 +52,7 @@ function render(result) {
     ? `共 ${total} 張，第 ${page}/${pages} 頁`
     : '沒有符合條件的卡片';
 
-  const hl = highlight(marks);
+  const hl = highlight(result.marks);
   const slice = entries.slice((page - 1) * per, page * per);
   $('results').innerHTML = slice.map(e => cardHtml(e, hl)).join('');
   renderPager('pagerTop', pages, page);
@@ -81,26 +61,8 @@ function render(result) {
 
 function renderIdle() {
   $('resultInfo').textContent = '';
-  renderUnsure(0);
   $('results').innerHTML = `<div class="idle">
     <p class="idle-title">設定條件後按「搜尋」</p>
-  </div>`;
-  renderPager('pagerTop', 1, 1);
-  renderPager('pagerBottom', 1, 1);
-}
-
-function renderLoading() {
-  lastResult = null;
-  loading = true;
-  paintLoading();
-}
-
-function paintLoading() {
-  $('resultInfo').textContent = '';
-  renderUnsure(0);
-  $('results').innerHTML = `<div class="idle">
-    <p class="idle-title">動作索引載入中…</p>
-    <p>載完會自動出結果</p>
   </div>`;
   renderPager('pagerTop', 1, 1);
   renderPager('pagerBottom', 1, 1);
@@ -421,8 +383,8 @@ function goto(page) {
 }
 
   return Object.freeze({
-    render, renderLoading, initAltArt, initEffKind, initOgToggle, initSort,
-    cardHtml, unsureText,
+    render, initAltArt, initEffKind, initOgToggle, initSort,
+    cardHtml,
     page: () => state.page,
     perPage: () => state.perPage,
     sort: () => ({ key: state.sortKey, dir: state.sortDir }),

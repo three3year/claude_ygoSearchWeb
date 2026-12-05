@@ -219,15 +219,14 @@ function read() {
   return q;
 }
 
-function count(q, act) {
+function count(q) {
   const isSet = v => {
     if (v == null || v === '') return false;
     if (typeof v !== 'object') return true;
     return Object.keys(v).some(k => v[k] != null);
   };
   return Object.keys(q || {})
-    .filter(k => k !== 'nameLang' && k !== 'textMat' && isSet(q[k])).length
-    + Action.count(act);
+    .filter(k => k !== 'nameLang' && k !== 'textMat' && isSet(q[k])).length;
 }
 
 function blockKey(f) {
@@ -318,8 +317,8 @@ function isOpen() {
   return $('btnFilters').getAttribute('aria-expanded') === 'true';
 }
 
-function summarize(q, act) {
-  const n = count(q, act);
+function summarize(q) {
+  const n = count(q);
   $('btnFilters').textContent = n ? `篩選條件・${n} 項` : '篩選條件';
 }
 

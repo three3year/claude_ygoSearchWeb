@@ -149,24 +149,8 @@ function clauseRows(c, parts, kindSel, optSel, matOn) {
   return rows;
 }
 
-function sameClause(rows, segments) {
-  const at = new Set(segments.map(s => s.clause));
-  const same = rows.filter(i => at.has(i));
-  return { fits: same.length > 0 || (rows.length > 0 && at.has(null)), rows: same };
-}
-
-function hitClauses(segments) {
-  const at = new Set(segments.map(s => s.clause));
-  at.delete(null);
-  return Array.from(at).sort((a, b) => a - b);
-}
-
-function runQuery(db, q, act, actionIndex) {
+function runQuery(db, q) {
   q = q || {};
-  const rq = Action.count(act) ? Action.rowQuery(act, actionIndex) : null;
-  const acted = rq ? Action.match(actionIndex, rq) : null;
-  const unresolved = rq ? Action.unsure(actionIndex, rq, acted) : null;
-  const unsure = [];
   const name = term(q.name);
   const code = term(q.code);
   const codeOk = DIGITS.test(code);
@@ -178,36 +162,19 @@ function runQuery(db, q, act, actionIndex) {
   if (textParts.length) marks.push({ type: 'text', value: text });
   if (kindSel) marks.push({ type: 'kind' });
   if (optSel) marks.push({ type: 'opt' });
-  const sentenced = marks.length > 0;
-  if (acted) marks.push({ type: 'action' });
   const cards = [];
   for (const c of db) {
     if (name && !nameHit(c, name, q.nameLang)) continue;
     if (code && !(codeOk && idHit(c, code))) continue;
     if (!paramHit(c, q)) continue;
-    if (acted && !acted.has(c.id)) {
-      if (unresolved.has(c.id)
-          && (!sentenced || clauseRows(c, textParts, kindSel, optSel, !!q.textMat).length)) {
-        unsure.push(c.id);
-      }
-      continue;
-    }
     let rows = null;
-    if (sentenced) {
+    if (marks.length) {
       rows = clauseRows(c, textParts, kindSel, optSel, !!q.textMat);
-      if (acted) {
-        const same = sameClause(rows, acted.get(c.id));
-        if (!same.fits) continue;
-        rows = same.rows;
-      } else if (!rows.length) {
-        continue;
-      }
-    } else if (acted) {
-      rows = hitClauses(acted.get(c.id));
+      if (!rows.length) continue;
     }
     cards.push({ card: c, rows });
   }
-  return { cards, marks, unsure };
+  return { cards, marks };
 }
 
   return Object.freeze({ runQuery, likeParts, likeRanges });
